@@ -15,6 +15,7 @@ use std::os::windows::ffi::OsStrExt;
 use windows_sys::Win32::Storage::FileSystem::ReplaceFileW;
 
 const DATA_ROOT_ENV: &str = "PYMSS_STUDIO_DATA_ROOT";
+const RUNTIME_ENVS_ENV: &str = "PYMSS_STUDIO_RUNTIME_ENVS_DIR";
 const DATA_ROOT_DIR_NAME: &str = ".pymss-studio";
 const LOCAL_DATA_ROOT_DIR_NAME: &str = "data";
 static JSON_WRITE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
@@ -204,6 +205,9 @@ fn bundled_runtime_envs_from(resource: Option<&Path>, exe_dir: &Path) -> Option<
 }
 
 pub fn runtime_envs_dir(app: &AppHandle) -> AppResult<PathBuf> {
+    if let Some(path) = std::env::var_os(RUNTIME_ENVS_ENV).filter(|value| !value.is_empty()) {
+        return Ok(PathBuf::from(path));
+    }
     #[cfg(target_os = "macos")]
     {
         Ok(data_root_dir(app)?.join("runtime-envs"))

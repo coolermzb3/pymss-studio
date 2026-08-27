@@ -721,6 +721,21 @@ class RuntimeVenvRepairTests(unittest.TestCase):
         self.assertIn(f"home = {bootstrap.parent}", content)
         self.assertIn(f"executable = {bootstrap}", content)
 
+    def test_runtime_interpreter_is_not_written_as_its_own_bootstrap(self):
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root, True)
+        env_dir = root / "runtime-envs" / "cuda"
+        env_python = env_dir / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+        env_python.parent.mkdir(parents=True)
+        env_python.write_text("stub", encoding="utf-8")
+        cfg = env_dir / "pyvenv.cfg"
+        cfg.write_text("home = original\n", encoding="utf-8")
+
+        with mock.patch.object(worker_bootstrap, "_bootstrap_python_path", return_value=env_python):
+            worker_bootstrap._repair_runtime_venv_config(env_dir)
+
+        self.assertEqual(cfg.read_text(encoding="utf-8"), "home = original\n")
+
 
 class PackageImportNameTests(unittest.TestCase):
     """Package availability is decided with importlib, so every manifest package needs an
@@ -850,6 +865,19 @@ class EnvironmentStateTrustTests(unittest.TestCase):
             items = worker_bootstrap._installed_envs(MANIFEST)
         self.assertEqual([(i["backend"], i["torchVersion"], i["acceleratorAvailable"]) for i in items],
                          [("cpu", "2.7.1", False)])
+        self.assertIs(items[0]["coreUpdateSupported"], True)
+
+    def test_uv_managed_environment_disables_in_app_core_updates(self):
+        self._write_state("cuda", managedBy="uv", acceleratorAvailable=True)
+        with self._runtime(mock.Mock(side_effect=AssertionError("must not probe"))):
+            items = worker_bootstrap._installed_envs(MANIFEST)
+        self.assertIs(items[0]["coreUpdateSupported"], False)
+
+        target = ({"backend": "cuda", "managedBy": "uv"}, Path("env"), Path("state"), Path("python"))
+        with mock.patch.object(worker_bootstrap, "_target_runtime_from_payload", return_value=target), \
+             mock.patch("worker_protocol.emit_error", return_value=7) as emit_error:
+            self.assertEqual(worker_bootstrap.cmd_update_runtime_core({"backend": "cuda"}), 7)
+        self.assertEqual(emit_error.call_args.args[0], "RUNTIME_CORE_UPDATE_UNSUPPORTED")
 
 
 class ActiveEnvironmentReportsLiveFactsTests(unittest.TestCase):

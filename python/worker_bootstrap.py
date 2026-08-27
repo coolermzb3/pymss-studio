@@ -789,7 +789,7 @@ def _installed_envs(
                 "pythonPath": str(python_path),
                 "logPath": str(_env_log_path(backend)),
                 "health": _runtime_health(backend, state, manifest),
-                "coreUpdateSupported": repair,
+                "coreUpdateSupported": repair and state.get("managedBy") != "uv",
                 "packageVersions": {**(state.get("packageVersions") or {}), **package_versions},
                 "pymssVersion": (package_versions.get("pymss") or state.get("pymssVersion")),
                 "pymssCoreVersion": (package_versions.get("pymss-core") or state.get("pymssCoreVersion")),
@@ -1779,6 +1779,9 @@ def _repair_runtime_venv_config(env_dir: Path) -> bool:
     bootstrap = _bootstrap_python_path()
     if not cfg.is_file() or not bootstrap.is_file():
         return False
+    env_python = env_dir / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    if _same_path(bootstrap, env_python):
+        return False
     content = "\n".join([
         f"home = {_normal_runtime_path(bootstrap.parent)}",
         "include-system-site-packages = false",
@@ -2042,7 +2045,6 @@ def cmd_update_runtime_core(payload: dict[str, Any]) -> int:
         from worker_protocol import emit_error
         return emit_error("RUNTIME_BACKEND_UNSUPPORTED", f"Unsupported runtime backend: {backend or 'missing'}", task_id=task_id)
     backend, _spec = supported
-
     target = _target_runtime_from_payload(payload, backend)
     if not target:
         from worker_protocol import emit_error
@@ -2053,6 +2055,14 @@ def cmd_update_runtime_core(payload: dict[str, Any]) -> int:
         return emit_error(
             "RUNTIME_NOT_INSTALLED",
             f"Backend {backend} has no completed installation state",
+            task_id=task_id,
+            recoverable=True,
+        )
+    if state.get("managedBy") == "uv":
+        from worker_protocol import emit_error
+        return emit_error(
+            "RUNTIME_CORE_UPDATE_UNSUPPORTED",
+            "This runtime is managed by uv. Update pymss through the project lock file instead.",
             task_id=task_id,
             recoverable=True,
         )

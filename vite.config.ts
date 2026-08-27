@@ -19,9 +19,12 @@ export default defineConfig({
     },
   },
   clearScreen: false,
+  optimizeDeps: {
+    entries: ['index.html'],
+  },
   server: {
     port: 1420,
     strictPort: true,
-    watch: { ignored: ['**/src-tauri/**'] },
+    watch: { ignored: ['**/src-tauri/**', '**/data/runtime-envs/**'] },
   },
 })
