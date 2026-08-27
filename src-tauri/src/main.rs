@@ -13,6 +13,7 @@ mod update_manager;
 
 use state::AppState;
 use tauri::{Emitter, Manager};
+use tauri_plugin_window_state::StateFlags;
 
 fn main() {
     if let Some(code) = update_manager::run_helper_from_args() {
@@ -59,6 +60,12 @@ fn main() {
                 let _ = window.app_handle().emit_to("main", event, serde_json::json!({ "label": window.label() }));
             }
         })
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED)
+                .with_filter(|label| label == "main")
+                .build(),
+        )
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_process::init())
