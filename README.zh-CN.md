@@ -129,6 +129,44 @@ Python runtime 中。
 
 ## 开发
 
+### Windows 源码构建与 uv CUDA 环境
+
+先安装 [uv](https://docs.astral.sh/uv/)、使用默认 MSVC 工具链的 Rustup、Node.js 和 pnpm，然后执行：
+
+```powershell
+pnpm setup:windows
+pnpm dev:windows
+```
+
+首次配置会按锁文件在 `data/runtime-envs/cuda` 创建 CUDA 环境、将其注册为 Studio 运行环境，并安装前端依赖。拉取上游更新后，再执行一次 `pnpm setup:windows` 即可同步环境。不要用 WSL 的 uv 创建或更新这个 Windows 环境。
+
+日常使用不需要保留开发终端。构建 release EXE 并创建桌面快捷方式：
+
+```powershell
+pnpm tauri build --no-bundle
+pnpm shortcut:windows
+```
+
+快捷方式使用 Studio 图标，并让 release EXE 使用 uv 管理的运行环境。拉取前端或 Rust 更新后需要重新构建；只有仓库路径变化时才需要重建快捷方式。
+
+本地锁文件使用 PyAV 15，因为 PyAV 14 没有发布 Windows CPython 3.12 wheel；`pymss` 支持 `av>=14`。这样无需额外配置 FFmpeg C 开发工具链。
+
+如果终端代理导致 3 GiB 的 PyTorch 下载很慢，可仅对本次配置关闭代理后重试：
+
+```powershell
+pnpm setup:windows -- -NoProxy
+```
+
+`PYMSS_STUDIO_PYTHON` 只指定运行环境管理命令所用的引导解释器；普通 worker 操作使用 `data/runtime-envs/active-runtime.json` 选中的环境。
+
+更新 `pymss` 与 `pymss-core` 时，通过 uv 升级并保持 Torch 的 CUDA 构建锁定不变：
+
+```powershell
+pnpm setup:windows -- -UpgradeCore
+```
+
+Studio 会对这个 uv 环境禁用基于 pip 的应用内核心更新，避免它偏离 `uv.lock`。
+
 安装依赖：
 
 ```bash

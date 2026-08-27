@@ -131,6 +131,44 @@ install it into the embedded Python runtime.
 
 ## Development
 
+### Windows source build with a uv-managed CUDA runtime
+
+Install [uv](https://docs.astral.sh/uv/), Rustup with the default MSVC toolchain, Node.js, and pnpm. Then run:
+
+```powershell
+pnpm setup:windows
+pnpm dev:windows
+```
+
+The setup command creates the locked CUDA environment in `data/runtime-envs/cuda`, registers it with Studio, and installs frontend dependencies. The runtime stays separate from the Rust build and can be refreshed after pulling changes by running `pnpm setup:windows` again. Do not create or update this Windows environment with WSL uv.
+
+For daily use without a development terminal, build the release executable and create a desktop shortcut:
+
+```powershell
+pnpm tauri build --no-bundle
+pnpm shortcut:windows
+```
+
+The shortcut uses the Studio icon and starts the release executable with the uv-managed runtime. Rebuild after pulling frontend or Rust changes; recreate the shortcut only if the repository moves.
+
+The local lock uses PyAV 15 because PyAV 14 does not publish a Windows CPython 3.12 wheel. `pymss` supports `av>=14`; this avoids requiring a local FFmpeg C development toolchain.
+
+If the 3 GiB PyTorch download is slower through a terminal proxy, retry it without proxying this setup process:
+
+```powershell
+pnpm setup:windows -- -NoProxy
+```
+
+`PYMSS_STUDIO_PYTHON` is only the bootstrap interpreter used for runtime management. Normal worker operations use the environment selected by `data/runtime-envs/active-runtime.json`.
+
+Update `pymss` and `pymss-core` through uv while keeping the locked CUDA build of Torch:
+
+```powershell
+pnpm setup:windows -- -UpgradeCore
+```
+
+Studio disables its pip-based core updater for this uv-managed environment so it cannot drift away from `uv.lock`.
+
 Install dependencies:
 
 ```bash
