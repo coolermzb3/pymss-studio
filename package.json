@@ -6,6 +6,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:windows": "pwsh -NoProfile -File scripts/dev-windows.ps1",
+    "start:windows": "pwsh -NoProfile -File scripts/start-windows.ps1",
+    "shortcut:windows": "pwsh -NoProfile -File scripts/install-windows-shortcut.ps1",
+    "setup:windows": "pwsh -NoProfile -File scripts/setup-dev-windows.ps1",
     "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && vue-tsc --noEmit && vite build",
     "test": "node --test \"tests/**/*.test.*\"",
     "test:frontend": "pnpm test",
